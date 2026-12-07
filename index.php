@@ -18,6 +18,92 @@ if (isset($_SESSION['user_id']) && isset($_SESSION['role'])) {
     }
 }
 
+$loginError = '';
+$registerError = '';
+$registerSuccess = '';
+$activeModal = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($conn) && $conn) {
+    $action = $_POST['action'] ?? '';
+
+    if ($action === 'login') {
+        $activeModal = 'login';
+        $email = mysqli_real_escape_string($conn, trim($_POST['email'] ?? ''));
+        $password = trim($_POST['password'] ?? '');
+
+        if (empty($email) || empty($password)) {
+            $loginError = 'Please fill in all fields.';
+        } else {
+            $query = "SELECT * FROM users WHERE email = '$email' AND status = 'active'";
+            $result = mysqli_query($conn, $query);
+
+            if ($result && mysqli_num_rows($result) === 1) {
+                $user = mysqli_fetch_assoc($result);
+                if (password_verify($password, $user['password'])) {
+                    $_SESSION['user_id'] = $user['id'];
+                    $_SESSION['first_name'] = $user['first_name'];
+                    $_SESSION['last_name'] = $user['last_name'];
+                    $_SESSION['email'] = $user['email'];
+                    $_SESSION['role'] = $user['role'];
+                    $_SESSION['profile_picture'] = $user['profile_picture'];
+
+                    switch ($user['role']) {
+                        case 'admin':
+                            header("Location: Admin/dashboard.php");
+                            break;
+                        case 'health_worker':
+                            header("Location: Health-Workers/dashboard.php");
+                            break;
+                        case 'patient':
+                            header("Location: Patient/dashboard.php");
+                            break;
+                    }
+                    exit();
+                } else {
+                    $loginError = 'Invalid email or password.';
+                }
+            } else {
+                $loginError = 'Invalid email or password.';
+            }
+        }
+    } elseif ($action === 'register') {
+        $activeModal = 'register';
+        $first_name = mysqli_real_escape_string($conn, trim($_POST['first_name'] ?? ''));
+        $last_name  = mysqli_real_escape_string($conn, trim($_POST['last_name'] ?? ''));
+        $email      = mysqli_real_escape_string($conn, trim($_POST['email'] ?? ''));
+        $phone      = mysqli_real_escape_string($conn, trim($_POST['phone'] ?? ''));
+        $gender     = mysqli_real_escape_string($conn, $_POST['gender'] ?? 'Other');
+        $dob        = mysqli_real_escape_string($conn, $_POST['date_of_birth'] ?? '');
+        $address    = mysqli_real_escape_string($conn, trim($_POST['address'] ?? ''));
+        $password   = trim($_POST['password'] ?? '');
+        $confirm    = trim($_POST['confirm_password'] ?? '');
+
+        if (empty($first_name) || empty($last_name) || empty($email) || empty($password)) {
+            $registerError = 'Please fill in all required fields.';
+        } elseif ($password !== $confirm) {
+            $registerError = 'Passwords do not match.';
+        } elseif (strlen($password) < 6) {
+            $registerError = 'Password must be at least 6 characters.';
+        } else {
+            $check = mysqli_query($conn, "SELECT id FROM users WHERE email = '$email'");
+            if ($check && mysqli_num_rows($check) > 0) {
+                $registerError = 'Email address already registered.';
+            } else {
+                $hashed = password_hash($password, PASSWORD_DEFAULT);
+                $dobSql = !empty($dob) ? "'$dob'" : "NULL";
+                $query = "INSERT INTO users (first_name, last_name, email, password, role, phone, gender, date_of_birth, address, status)
+                          VALUES ('$first_name', '$last_name', '$email', '$hashed', 'patient', '$phone', '$gender', $dobSql, '$address', 'active')";
+                if (mysqli_query($conn, $query)) {
+                    $registerSuccess = 'Registration successful! You can now sign in.';
+                    $activeModal = 'login';
+                } else {
+                    $registerError = 'Registration failed. Please try again.';
+                }
+            }
+        }
+    }
+}
+
 // Default settings fallback
 $siteSettings = [
     'system_name'   => 'Barangay Health Management System',
@@ -134,13 +220,13 @@ $contactPhone = htmlspecialchars($siteSettings['contact_phone']);
                             Go to Dashboard
                         </a>
                     <?php else: ?>
-                        <a href="login.php" class="px-4 py-2 rounded-xl text-sm font-semibold text-teal hover:bg-teal-50 transition">
+                        <button type="button" onclick="openAuthModal('login')" class="px-4 py-2 rounded-xl text-sm font-semibold text-teal hover:bg-teal-50 transition">
                             Sign In
-                        </a>
-                        <a href="register.php" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange hover:bg-orange-600 text-white text-sm font-semibold shadow-sm transition">
+                        </button>
+                        <button type="button" onclick="openAuthModal('register')" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange hover:bg-orange-600 text-white text-sm font-semibold shadow-sm transition">
                             <i class="fa-solid fa-user-plus"></i>
                             Register
-                        </a>
+                        </button>
                     <?php endif; ?>
                 </div>
 
@@ -161,8 +247,8 @@ $contactPhone = htmlspecialchars($siteSettings['contact_phone']);
                 <?php if ($dashboardUrl): ?>
                     <a href="<?php echo $dashboardUrl; ?>" class="w-full text-center px-4 py-2.5 rounded-xl bg-teal text-white text-sm font-semibold">Go to Dashboard</a>
                 <?php else: ?>
-                    <a href="login.php" class="w-full text-center px-4 py-2.5 rounded-xl border border-teal text-teal text-sm font-semibold">Sign In</a>
-                    <a href="register.php" class="w-full text-center px-4 py-2.5 rounded-xl bg-orange text-white text-sm font-semibold">Register as Patient</a>
+                    <button type="button" onclick="openAuthModal('login')" class="w-full text-center px-4 py-2.5 rounded-xl border border-teal text-teal text-sm font-semibold">Sign In</button>
+                    <button type="button" onclick="openAuthModal('register')" class="w-full text-center px-4 py-2.5 rounded-xl bg-orange text-white text-sm font-semibold">Register as Patient</button>
                 <?php endif; ?>
             </div>
         </div>
@@ -194,14 +280,14 @@ $contactPhone = htmlspecialchars($siteSettings['contact_phone']);
                                 Open My Dashboard
                             </a>
                         <?php else: ?>
-                            <a href="register.php" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-orange hover:bg-orange-600 text-white font-semibold shadow-sm transition">
+                            <button type="button" onclick="openAuthModal('register')" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-orange hover:bg-orange-600 text-white font-semibold shadow-sm transition">
                                 <i class="fa-solid fa-calendar-check"></i>
                                 Book an Appointment
-                            </a>
-                            <a href="login.php" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold transition">
+                            </button>
+                            <button type="button" onclick="openAuthModal('login')" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold transition">
                                 <i class="fa-solid fa-right-to-bracket text-teal"></i>
                                 Patient &amp; Staff Login
-                            </a>
+                            </button>
                         <?php endif; ?>
                     </div>
 
@@ -400,14 +486,14 @@ $contactPhone = htmlspecialchars($siteSettings['contact_phone']);
                                 Go to Dashboard
                             </a>
                         <?php else: ?>
-                            <a href="login.php" class="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-teal hover:bg-teal-700 text-white font-semibold transition">
+                            <button type="button" onclick="openAuthModal('login')" class="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-teal hover:bg-teal-700 text-white font-semibold transition">
                                 <i class="fa-solid fa-right-to-bracket"></i>
                                 Sign In to Your Account
-                            </a>
-                            <a href="register.php" class="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-orange hover:bg-orange-600 text-white font-semibold transition">
+                            </button>
+                            <button type="button" onclick="openAuthModal('register')" class="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-orange hover:bg-orange-600 text-white font-semibold transition">
                                 <i class="fa-solid fa-user-plus"></i>
                                 Register as a New Patient
-                            </a>
+                            </button>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -426,6 +512,159 @@ $contactPhone = htmlspecialchars($siteSettings['contact_phone']);
         </div>
     </footer>
 
+    <!-- Login Modal -->
+    <div id="login-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" onclick="if(event.target===this) closeAuthModals()">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 sm:p-8 relative border border-slate-200">
+            <button type="button" onclick="closeAuthModals()" class="absolute top-4 right-4 w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Close">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-teal text-white mb-3">
+                    <i class="fa-solid fa-heart-pulse text-xl"></i>
+                </div>
+                <h2 class="text-xl font-bold text-slate-900">Sign in to your account</h2>
+                <p class="text-xs text-slate-500 mt-1"><?php echo $barangayName; ?></p>
+            </div>
+
+            <?php if ($loginError): ?>
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4 flex items-center gap-2 text-sm">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span><?php echo htmlspecialchars($loginError); ?></span>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($registerSuccess): ?>
+                <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl mb-4 flex items-center gap-2 text-sm">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span><?php echo htmlspecialchars($registerSuccess); ?></span>
+                </div>
+            <?php endif; ?>
+
+            <form method="POST" action="index.php" class="space-y-4">
+                <input type="hidden" name="action" value="login">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-envelope text-sm"></i></span>
+                        <input type="email" name="email" required value="<?php echo isset($_POST['email']) && ($_POST['action'] ?? '') === 'login' ? htmlspecialchars($_POST['email']) : ''; ?>" placeholder="you@example.com" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal focus:border-teal">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-lock text-sm"></i></span>
+                        <input id="login-password" type="password" name="password" required placeholder="••••••••" class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal focus:border-teal">
+                        <button type="button" onclick="togglePassword('login-password', this)" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                            <i class="fa-solid fa-eye text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-3 rounded-xl bg-teal hover:bg-teal-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    Sign In
+                </button>
+            </form>
+
+            <p class="text-center text-xs text-slate-500 mt-5">
+                Don't have an account?
+                <button type="button" onclick="openAuthModal('register')" class="font-semibold text-orange hover:underline">Register here</button>
+            </p>
+        </div>
+    </div>
+
+    <!-- Sign Up Modal -->
+    <div id="register-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto" onclick="if(event.target===this) closeAuthModals()">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 sm:p-8 relative border border-slate-200 my-8">
+            <button type="button" onclick="closeAuthModals()" class="absolute top-4 right-4 w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Close">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+
+            <div class="text-center mb-5">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-orange text-white mb-3">
+                    <i class="fa-solid fa-user-plus text-xl"></i>
+                </div>
+                <h2 class="text-xl font-bold text-slate-900">Patient Registration</h2>
+                <p class="text-xs text-slate-500 mt-1">Create your account to book appointments and view records</p>
+            </div>
+
+            <?php if ($registerError): ?>
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4 flex items-center gap-2 text-sm">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span><?php echo htmlspecialchars($registerError); ?></span>
+                </div>
+            <?php endif; ?>
+
+            <form method="POST" action="index.php" class="space-y-3.5">
+                <input type="hidden" name="action" value="register">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">First Name <span class="text-red-500">*</span></label>
+                        <input type="text" name="first_name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Last Name <span class="text-red-500">*</span></label>
+                        <input type="text" name="last_name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address <span class="text-red-500">*</span></label>
+                        <input type="email" name="email" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number</label>
+                        <input type="text" name="phone" placeholder="09XXXXXXXXX" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Gender</label>
+                        <select name="gender" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal bg-white">
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Date of Birth</label>
+                        <input type="date" name="date_of_birth" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Address</label>
+                    <input type="text" name="address" placeholder="Purok / Street, Barangay" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Password <span class="text-red-500">*</span></label>
+                        <input type="password" name="password" required minlength="6" placeholder="Min. 6 characters" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm Password <span class="text-red-500">*</span></label>
+                        <input type="password" name="confirm_password" required minlength="6" placeholder="Repeat password" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-3 rounded-xl bg-orange hover:bg-orange-600 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2 mt-2">
+                    <i class="fa-solid fa-user-check"></i>
+                    Create Account
+                </button>
+            </form>
+
+            <p class="text-center text-xs text-slate-500 mt-5">
+                Already have an account?
+                <button type="button" onclick="openAuthModal('login')" class="font-semibold text-teal hover:underline">Sign in here</button>
+            </p>
+        </div>
+    </div>
+
     <script>
         const menuBtn = document.getElementById('mobile-menu-btn');
         const mobileMenu = document.getElementById('mobile-menu');
@@ -434,6 +673,48 @@ $contactPhone = htmlspecialchars($siteSettings['contact_phone']);
                 mobileMenu.classList.toggle('hidden');
             });
         }
+
+        function openAuthModal(type) {
+            closeAuthModals();
+            if (mobileMenu) mobileMenu.classList.add('hidden');
+            const modal = document.getElementById(type + '-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                document.body.classList.add('overflow-hidden');
+            }
+        }
+
+        function closeAuthModals() {
+            ['login-modal', 'register-modal'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                }
+            });
+            document.body.classList.remove('overflow-hidden');
+        }
+
+        function togglePassword(inputId, btn) {
+            const input = document.getElementById(inputId);
+            const icon = btn.querySelector('i');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeAuthModals();
+        });
+
+        <?php if ($activeModal === 'login' || $activeModal === 'register'): ?>
+        openAuthModal('<?php echo $activeModal; ?>');
+        <?php endif; ?>
     </script>
 </body>
 </html>
