@@ -10,11 +10,11 @@ USE `bs`;
 -- ----------------------------------------------------------------
 
 -- Default Admin Account (password: admin123)
-INSERT INTO `users` (`id`, `first_name`, `last_name`, `email`, `password`, `role`, `phone`, `address`, `gender`, `date_of_birth`)
+INSERT IGNORE INTO `users` (`id`, `first_name`, `last_name`, `email`, `password`, `role`, `phone`, `address`, `gender`, `date_of_birth`)
 VALUES (1, 'System', 'Administrator', 'admin@barangay.com', '$2y$10$Zt4Bdq7H050Kg5hQyfsO4.6pqxv7WkwIGzmZdo47DZP6CWzA5A7dS', 'admin', '09171234567', 'Barangay Hall', 'Male', '1990-01-01');
 
 -- Default Settings
-INSERT INTO `settings` (`setting_key`, `setting_value`) VALUES
+INSERT IGNORE INTO `settings` (`setting_key`, `setting_value`) VALUES
 ('system_name', 'Barangay Health Management System'),
 ('barangay_name', 'Barangay Health Center'),
 ('contact_email', 'admin@barangay.com'),
@@ -25,7 +25,7 @@ INSERT INTO `settings` (`setting_key`, `setting_value`) VALUES
 -- ----------------------------------------------------------------
 
 -- Health Workers (IDs 2-4) & Patients (IDs 5-12)
-INSERT INTO `users` (`id`, `first_name`, `last_name`, `email`, `password`, `role`, `phone`, `address`, `gender`, `date_of_birth`, `status`) VALUES
+INSERT IGNORE INTO `users` (`id`, `first_name`, `last_name`, `email`, `password`, `role`, `phone`, `address`, `gender`, `date_of_birth`, `status`) VALUES
 (2, 'Maria', 'Santos', 'maria.santos@barangay.com', '$2y$10$ke/ARKbWKXGSi7Vl1eB.JelTNYabdi5gQPW4/ydt.wiWGguvSW6nK', 'health_worker', '09181112233', 'Purok 1, Barangay Mabini', 'Female', '1988-05-14', 'active'),
 (3, 'Jose', 'Reyes', 'jose.reyes@barangay.com', '$2y$10$ke/ARKbWKXGSi7Vl1eB.JelTNYabdi5gQPW4/ydt.wiWGguvSW6nK', 'health_worker', '09192223344', 'Purok 2, Barangay Mabini', 'Male', '1984-09-22', 'active'),
 (4, 'Elena', 'Cruz', 'elena.cruz@barangay.com', '$2y$10$ke/ARKbWKXGSi7Vl1eB.JelTNYabdi5gQPW4/ydt.wiWGguvSW6nK', 'health_worker', '09203334455', 'Purok 3, Barangay Mabini', 'Female', '1991-11-08', 'active'),
@@ -74,7 +74,7 @@ INSERT INTO `appointments` (`patient_id`, `health_worker_id`, `appointment_date`
 (7, 3, '2026-12-04', '09:00:00', 'Laboratory Referral Pickup', 'cancelled', 'Patient rescheduled for next week.', 1);
 
 -- Medicines Inventory
-INSERT INTO `medicines` (`id`, `name`, `description`, `quantity`, `unit`, `expiry_date`, `added_by`) VALUES
+INSERT IGNORE INTO `medicines` (`id`, `name`, `description`, `quantity`, `unit`, `expiry_date`, `added_by`) VALUES
 (1, 'Paracetamol 500mg', 'Analgesic and antipyretic for fever and mild pain', 450, 'tablets', '2028-06-30', 1),
 (2, 'Amoxicillin 500mg', 'Broad-spectrum antibiotic for bacterial infections', 180, 'capsules', '2027-11-15', 1),
 (3, 'Losartan 50mg', 'Angiotensin II receptor blocker for hypertension', 220, 'tablets', '2028-03-20', 2),
