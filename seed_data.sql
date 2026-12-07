@@ -10,8 +10,8 @@ USE `bs`;
 -- ----------------------------------------------------------------
 
 -- Default Admin Account (password: admin123)
-INSERT IGNORE INTO `users` (`id`, `first_name`, `last_name`, `email`, `password`, `role`, `phone`, `address`, `gender`, `date_of_birth`)
-VALUES (1, 'System', 'Administrator', 'admin@barangay.com', '$2y$10$Zt4Bdq7H050Kg5hQyfsO4.6pqxv7WkwIGzmZdo47DZP6CWzA5A7dS', 'admin', '09171234567', 'Barangay Hall', 'Male', '1990-01-01');
+INSERT IGNORE INTO `users` (`id`, `first_name`, `last_name`, `email`, `password`, `role`, `phone`, `address`, `gender`, `date_of_birth`, `status`)
+VALUES (1, 'System', 'Administrator', 'admin@barangay.com', '$2y$10$Zt4Bdq7H050Kg5hQyfsO4.6pqxv7WkwIGzmZdo47DZP6CWzA5A7dS', 'admin', '09171234567', 'Barangay Hall', 'Male', '1990-01-01', 'active');
 
 -- Default Settings
 INSERT IGNORE INTO `settings` (`setting_key`, `setting_value`) VALUES
